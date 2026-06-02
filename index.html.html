@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Monitor - Teachable Machine</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --red-glow: #ef4444;
+            --red-dim: #7f1d1d;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .dashboard {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 40px;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        /* Desain Lampu Indikator */
+        .indicator-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 35px;
+        }
+
+        .red-light {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background-color: #334155; /* Warna saat mati */
+            border: 4px solid rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
+            margin-bottom: 15px;
+        }
+
+        /* Efek Menyala ketika kelas Berisik aktif */
+        .red-light.active {
+            background-color: var(--red-glow);
+            box-shadow: 0 0 30px var(--red-glow), 
+                        0 0 60px var(--red-glow), 
+                        inset 0 0 15px rgba(255,255,255,0.6);
+        }
+
+        .status-text {
+            font-size: 20px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            transition: color 0.3s ease;
+        }
+
+        .status-text.alert {
+            color: var(--red-glow);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        /* Progress Bars untuk Bacaan Model */
+        .bars-container {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 30px;
+            text-align: left;
+        }
+
+        .bar-group {
+            margin-bottom: 15px;
+        }
+
+        .bar-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .bar-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            margin-bottom: 6px;
+            color: var(--text-muted);
+        }
+
+        .bar-label .label-name {
+            font-weight: 600;
+        }
+
+        .bar-wrapper {
+            background: #334155;
+            border-radius: 8px;
+            height: 12px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 8px;
+            background: #38bdf8;
+            transition: width 0.1s ease;
+        }
+
+        #bar-berisik .bar-fill {
+            background: var(--red-glow);
+        }
+
+        /* Tombol Kontrol Grid */
+        .btn-container {
+            display: flex;
+            gap: 15px;
+        }
+
+        .btn {
+            flex: 1;
+            color: white;
+            border: none;
+            padding: 14px 20px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.6);
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+            box-shadow: 0 4px 14px rgba(100, 116, 139, 0.4);
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(100, 116, 139, 0.6);
+        }
+
+        /* Kondisi Tombol ketika Dinonaktifkan (Disabled) */
+        .btn:disabled {
+            background: #334155;
+            color: #64748b;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard">
+        <h1>AUDIO MONITOR</h1>
+        <p class="subtitle">Teachable Machine Live AI Classifier</p>
+
+        <div class="indicator-container">
+            <div id="red-light" class="red-light"></div>
+            <div id="status-label" class="status-text">Mati</div>
+        </div>
+
+        <div class="bars-container">
+            <div class="bar-group" id="bar-hening">
+                <div class="bar-label">
+                    <span class="label-name">Hening</span>
+                    <span class="label-val" id="val-hening">0%</span>
+                </div>
+                <div class="bar-wrapper">
+                    <div class="bar-fill" id="fill-hening"></div>
+                </div>
+            </div>
+
+            <div class="bar-group" id="bar-noise">
+                <div class="bar-label">
+                    <span class="label-name">Background Noise</span>
+                    <span class="label-val" id="val-noise">0%</span>
+                </div>
+                <div class="bar-wrapper">
+                    <div class="bar-fill" id="fill-noise"></div>
+                </div>
+            </div>
+
+            <div class="bar-group" id="bar-berisik">
+                <div class="bar-label">
+                    <span class="label-name">Berisik</span>
+                    <span class="label-val" id="val-berisik">0%</span>
+                </div>
+                <div class="bar-wrapper">
+                    <div class="bar-fill" id="fill-berisik"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="btn-container">
+            <button id="btn-start" class="btn btn-start" onclick="startMonitor()">Mulai</button>
+            <button id="btn-stop" class="btn btn-stop" onclick="stopMonitor()" disabled>Berhenti</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/speech-commands@0.4.0/dist/speech-commands.min.js"></script>
+
+    <script type="text/javascript">
+        // GANTI LINK DI BAWAH INI DENGAN LINK MODEL KAMU SENDIRI DARI TEACHABLE MACHINE
+        const URL = "https://teachablemachine.withgoogle.com/models/4Sfq3rE4X/";
+
+        let recognizer; // Variabel global untuk menyimpan instansi model audio
+
+        async function createModel() {
+            const checkpointURL = URL + "model.json"; 
+            const metadataURL = URL + "metadata.json"; 
+
+            const recognizerInstance = speechCommands.create(
+                "BROWSER_FFT", 
+                undefined, 
+                checkpointURL,
+                metadataURL
+            );
+
+            await recognizerInstance.ensureModelLoaded();
+            return recognizerInstance;
+        }
+
+        async function startMonitor() {
+            const startBtn = document.getElementById('btn-start');
+            const stopBtn = document.getElementById('btn-stop');
+            
+            startBtn.innerText = "Menghubungkan...";
+            startBtn.disabled = true;
+
+            try {
+                // Buat model jika belum dibuat sebelumnya
+                if (!recognizer) {
+                    recognizer = await createModel();
+                }
+                
+                startBtn.innerText = "Monitoring Aktif";
+                stopBtn.disabled = false;
+                document.getElementById('status-label').innerText = "Mendengarkan...";
+
+                // Mulai mendengarkan mikrofon
+                recognizer.listen(result => {
+                    const scores = result.scores; 
+                    const classLabels = recognizer.wordLabels();
+                    
+                    let highestScore = 0;
+                    let activeClass = "";
+
+                    for (let i = 0; i < classLabels.length; i++) {
+                        const className = classLabels[i];
+                        const probability = scores[i];
+                        const percentage = (probability * 100).toFixed(0);
+
+                        if (className.toLowerCase().includes("hening")) {
+                            document.getElementById('fill-hening').style.width = percentage + "%";
+                            document.getElementById('val-hening').innerText = percentage + "%";
+                        } else if (className.toLowerCase().includes("noise") || className.toLowerCase().includes("background")) {
+                            document.getElementById('fill-noise').style.width = percentage + "%";
+                            document.getElementById('val-noise').innerText = percentage + "%";
+                        } else if (className.toLowerCase().includes("berisik")) {
+                            document.getElementById('fill-berisik').style.width = percentage + "%";
+                            document.getElementById('val-berisik').innerText = percentage + "%";
+                        }
+
+                        if (probability > highestScore) {
+                            highestScore = probability;
+                            activeClass = className;
+                        }
+                    }
+
+                    // Logika Lampu Merah Indikator
+                    const redLight = document.getElementById('red-light');
+                    const statusLabel = document.getElementById('status-label');
+
+                    if (activeClass.toLowerCase().includes("berisik") && highestScore > 0.65) {
+                        redLight.classList.add('active');
+                        statusLabel.innerText = "BERISIK!";
+                        statusLabel.classList.add('alert');
+                    } else {
+                        redLight.classList.remove('active');
+                        statusLabel.classList.remove('alert');
+                        
+                        if (activeClass.toLowerCase().includes("hening")) {
+                            statusLabel.innerText = "Hening";
+                        } else {
+                            statusLabel.innerText = "Normal (Background Noise)";
+                        }
+                    }
+
+                }, {
+                    includeScore: true,
+                    probabilityThreshold: 0.70,
+                    invokeCallbackOnNoiseAndUnknown: true,
+                    overlapFactor: 0.50 
+                });
+
+            } catch (error) {
+                console.error(error);
+                alert("Gagal mengakses mikrofon atau memuat model. Periksa kembali link model Anda.");
+                startBtn.innerText = "Mulai";
+                startBtn.disabled = false;
+            }
+        }
+
+        async function stopMonitor() {
+            const startBtn = document.getElementById('btn-start');
+            const stopBtn = document.getElementById('btn-stop');
+
+            if (recognizer && recognizer.isListening()) {
+                // Perintah untuk menghentikan rekaman/proses listening mikrofon
+                await recognizer.stopListening();
+            }
+
+            // Kembalikan UI ke kondisi semula (Mati)
+            startBtn.innerText = "Mulai";
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+
+            document.getElementById('status-label').innerText = "Mati";
+            document.getElementById('status-label').classList.remove('alert');
+            document.getElementById('red-light').classList.remove('active');
+
+            // Reset seluruh progress bar ke angka 0%
+            const categories = ['hening', 'noise', 'berisik'];
+            categories.forEach(cat => {
+                document.getElementById(`fill-${cat}`).style.width = "0%";
+                document.getElementById(`val-${cat}`).innerText = "0%";
+            });
+        }
+    </script>
+</body>
+</html>
